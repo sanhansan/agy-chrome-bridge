@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>Antigravity Chrome Bridge</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181c26;
+      --border: #272d3d;
+      --text: #e6e9f2;
+      --muted: #8b94ab;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge.connected { background: rgba(34,197,94,.16); color: var(--green); }
+    .badge.connecting { background: rgba(245,158,11,.16); color: var(--amber); }
+    .badge.disconnected { background: rgba(239,68,68,.16); color: var(--red); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    button {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      background: #232938;
+      transition: opacity .15s;
+    }
+    button:hover { opacity: .9; }
+    button.danger { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.4); color: #fca5a5; }
+    button.warn { background: rgba(245,158,11,.18); border-color: rgba(245,158,11,.4); color: #fcd34d; }
+    button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .error-bar {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #fca5a5;
+      word-break: break-all;
+    }
+    .tab-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #12151d;
+      margin-bottom: 6px;
+    }
+    .log-list {
+      max-height: 280px;
+      overflow-y: auto;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+    }
+    .log-row {
+      padding: 5px 6px;
+      border-bottom: 1px solid rgba(255,255,255,.05);
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+    }
+    .log-ok { color: var(--green); }
+    .log-err { color: var(--red); }
+    .log-ts { color: var(--muted); flex-shrink: 0; }
+    .log-summary { color: var(--text); word-break: break-all; }
+    label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+      margin-bottom: 4px;
+    }
+    input {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #12151d;
+      color: var(--text);
+      font-size: 12px;
+      font-family: Consolas, monospace;
+    }
+    details summary {
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">Antigravity Bridge</div>
+    <span id="statusBadge" class="badge disconnected">未连接</span>
+  </div>
+
+  <div class="card">
+    <div class="card-title">后台操控总控（不抢前台）</div>
+    <div class="btn-row">
+      <button id="pauseBtn" class="warn">暂停远程操控</button>
+      <button id="detachAllBtn" class="danger">断开全部调试</button>
+    </div>
+    <div id="errorBar" class="error-bar" style="display:none;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>当前接管的后台标签页</span>
+      <span id="tabCount">0</span>
+    </div>
+    <div id="tabsContainer" style="color: var(--muted); font-size: 12px;">暂无接管中的标签页</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">实时操作日志</div>
+    <div id="logList" class="log-list">
+      <div style="color: var(--muted);">等待 Antigravity 指令...</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>本地桥接配置（127.0.0.1）</summary>
+      <label for="hostInput">Host</label>
+      <input id="hostInput" type="text" value="127.0.0.1" />
+      <label for="portInput">Port</label>
+      <input id="portInput" type="number" value="19222" />
+      <label for="tokenInput">Token（自动同步自 bridge_config.json）</label>
+      <input id="tokenInput" type="password" placeholder="本地随机 Token" />
+      <div class="btn-row" style="margin-top: 10px;">
+        <button id="saveBtn" class="primary">保存并重连</button>
+        <button id="reconnectBtn">立即重连</button>
+      </div>
+    </details>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

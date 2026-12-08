@@ -1,0 +1,18 @@
+# Local runtime secrets & auto-generated configs (NEVER commit)
+bridge_config.json
+extension/default_config.json
+
+# Runtime logs, snapshots & release staging
+*.log
+dist/
+.antigravity_snapshots/
+
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
