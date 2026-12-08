@@ -1,5 +1,9 @@
 # Antigravity Chrome Bridge
 
+<p>
+  <strong>简体中文</strong> | <a href="README.en.md">English</a>
+</p>
+
 > 让 **Antigravity**（或任意本地 AI Agent / 脚本）通过 Chrome/Edge 原生 `chrome.debugger`（CDP 协议）直接操控你本机浏览器的**后台标签页**——**零外部 API、零第三方依赖、复用本机登录态、不占用前台窗口与键鼠**。
 
 ---
