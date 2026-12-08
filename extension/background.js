@@ -4,6 +4,8 @@
 
 const MAX_LOGS = 60;
 const HEARTBEAT_MS = 20000;
+const AGY_GROUP_TITLE = "Antigravity";
+const AGY_GROUP_COLOR = "blue";
 
 let ws = null;
 let wsState = "disconnected"; // disconnected | connecting | connected
@@ -294,6 +296,44 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
+async function ensureAntigravityGroup(tabId, { collapseOnCreate = true } = {}) {
+  if (!chrome.tabGroups || !chrome.tabs.group) return null;
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    const groups = await chrome.tabGroups.query({
+      windowId: tab.windowId,
+      title: AGY_GROUP_TITLE,
+    });
+
+    let groupId;
+    if (groups && groups.length > 0) {
+      groupId = groups[0].id;
+      if (tab.groupId !== groupId) {
+        await chrome.tabs.group({ tabIds: [tabId], groupId });
+      }
+      return groupId;
+    }
+
+    groupId = await chrome.tabs.group({ tabIds: [tabId] });
+    try {
+      await chrome.tabGroups.update(groupId, {
+        title: AGY_GROUP_TITLE,
+        color: AGY_GROUP_COLOR,
+        collapsed: Boolean(collapseOnCreate && !tab.active),
+      });
+    } catch (_) {
+      await chrome.tabGroups.update(groupId, {
+        title: AGY_GROUP_TITLE,
+        color: AGY_GROUP_COLOR,
+      });
+    }
+    return groupId;
+  } catch (err) {
+    addLog({ action: "tabGroup", ok: false, tabId, summary: String(err) });
+    return null;
+  }
+}
+
 async function waitForTabComplete(tabId, maxWaitMs = 8000) {
   const deadline = Date.now() + maxWaitMs;
   while (Date.now() < deadline) {
@@ -405,13 +445,26 @@ async function executeAction(action, params) {
       const url = params.url || "about:blank";
       const active = Boolean(params.active); // default false -> background tab!
       const tab = await chrome.tabs.create({ url, active });
+      const groupId = params.ungrouped
+        ? null
+        : await ensureAntigravityGroup(tab.id, { collapseOnCreate: !active });
       const loaded = await waitForTabComplete(tab.id, 8000);
       return {
         tabId: loaded.id,
+        groupId,
         title: loaded.title || "",
         url: loaded.url || url,
         active: Boolean(loaded.active),
       };
+    }
+
+    case "set_group_collapsed": {
+      const collapsed = Boolean(params.collapsed);
+      const groups = await chrome.tabGroups.query({ title: AGY_GROUP_TITLE });
+      for (const g of groups) {
+        await chrome.tabGroups.update(g.id, { collapsed });
+      }
+      return { updated: groups.length, collapsed };
     }
 
     case "navigate": {

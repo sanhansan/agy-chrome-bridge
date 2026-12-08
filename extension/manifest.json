@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Antigravity Chrome Bridge",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "让 Antigravity 通过底层 CDP 协议静默操作 Chrome 后台标签页，不占用前台窗口与键鼠。",
   "permissions": [
     "debugger",
     "tabs",
+    "tabGroups",
     "scripting",
     "storage",
     "alarms",
